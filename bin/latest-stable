@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# asdf hook: resolve the version behind `co@latest` (and the plugin's notion of
+# "the latest stable release").
+#
+# The `stable` channel is not published yet, so — exactly like install.sh's
+# default — we resolve the `latest` channel head. Once `stable` ships, prefer it
+# and fall back to `latest`.
+set -euo pipefail
+
+PLUGIN_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=/dev/null  # runtime-resolved path; see lib/utils.bash
+source "${PLUGIN_DIR}/lib/utils.bash"
+
+version="$(co_channel_version stable || true)"
+if [ -z "$version" ]; then
+  version="$(co_channel_version latest || true)"
+fi
+[ -n "$version" ] || co_fail "could not resolve a latest version from any channel"
+
+printf '%s\n' "$version"

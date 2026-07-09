@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# asdf hook: print every installable version, space-separated, oldest → newest.
+#
+# `co` has no public "list every version" endpoint (the S3 bucket is not
+# listable), so we surface the current channel heads — the same versions
+# install.sh would land you on. In practice that's just `latest` today; `stable`
+# is included once its channel pointer is published.
+set -euo pipefail
+
+PLUGIN_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=/dev/null  # runtime-resolved path; see lib/utils.bash
+source "${PLUGIN_DIR}/lib/utils.bash"
+
+versions=()
+# stable first so the (newer) latest head sorts last, per asdf's ordering.
+for channel in stable latest; do
+  v="$(co_channel_version "$channel" || true)"
+  [ -n "$v" ] && versions+=("$v")
+done
+
+# Dedupe while preserving order (latest and stable may coincide).
+seen=""
+out=()
+for v in "${versions[@]:-}"; do
+  [ -n "$v" ] || continue
+  case " $seen " in *" $v "*) continue ;; esac
+  seen="$seen $v"
+  out+=("$v")
+done
+
+printf '%s\n' "${out[*]:-}"

@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# asdf hook: download + verify the requested version into $ASDF_DOWNLOAD_PATH.
+# mise/asdf then calls bin/install to move it into place. Splitting download
+# from install lets mise cache and retry the network step independently.
+set -euo pipefail
+
+PLUGIN_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=/dev/null  # runtime-resolved path; see lib/utils.bash
+source "${PLUGIN_DIR}/lib/utils.bash"
+
+: "${ASDF_INSTALL_VERSION:?ASDF_INSTALL_VERSION must be set}"
+: "${ASDF_DOWNLOAD_PATH:?ASDF_DOWNLOAD_PATH must be set}"
+
+co_fetch_co_binary "$ASDF_INSTALL_VERSION" "$ASDF_DOWNLOAD_PATH"
+echo "Downloaded co $ASDF_INSTALL_VERSION to $ASDF_DOWNLOAD_PATH/co" >&2

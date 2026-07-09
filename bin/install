@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# asdf hook: install the `co` binary into $ASDF_INSTALL_PATH/bin/co.
+#
+# mise puts $ASDF_INSTALL_PATH/bin on PATH, so a `co` binary there is all that's
+# needed. Prefer the artifact bin/download already fetched + verified; fall back
+# to fetching directly so a bare `bin/install` (asdf allows install to do
+# everything) still works.
+set -euo pipefail
+
+PLUGIN_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=/dev/null  # runtime-resolved path; see lib/utils.bash
+source "${PLUGIN_DIR}/lib/utils.bash"
+
+: "${ASDF_INSTALL_TYPE:?ASDF_INSTALL_TYPE must be set}"
+: "${ASDF_INSTALL_VERSION:?ASDF_INSTALL_VERSION must be set}"
+: "${ASDF_INSTALL_PATH:?ASDF_INSTALL_PATH must be set}"
+
+[ "$ASDF_INSTALL_TYPE" = "version" ] ||
+  co_fail "only 'version' installs are supported (got type '$ASDF_INSTALL_TYPE'); use a concrete version or a channel alias"
+
+bin_dir="$ASDF_INSTALL_PATH/bin"
+mkdir -p "$bin_dir"
+
+if [ -n "${ASDF_DOWNLOAD_PATH:-}" ] && [ -f "${ASDF_DOWNLOAD_PATH}/co" ]; then
+  install -m 0755 "${ASDF_DOWNLOAD_PATH}/co" "$bin_dir/co"
+else
+  co_fetch_co_binary "$ASDF_INSTALL_VERSION" "$bin_dir"
+fi
+
+# Smoke test: a binary that can't run is a failed install, not a success.
+"$bin_dir/co" --version >/dev/null 2>&1 || co_fail "installed co failed to run ($bin_dir/co --version)"
+echo "Installed co $ASDF_INSTALL_VERSION to $bin_dir/co" >&2
