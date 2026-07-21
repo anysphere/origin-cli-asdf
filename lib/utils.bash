@@ -98,7 +98,8 @@ co_channel_version() {
 
 # Core install step shared by bin/download and bin/install: fetch the manifest
 # for $1 (version or channel), pick this platform's build, download + verify +
-# extract the `co` binary into directory $2. Leaves an executable $2/co.
+# extract into directory $2. Leaves executables $2/origin and $2/co
+# (hard-linked when possible; older releases get origin linked from co).
 co_fetch_co_binary() {
   local ref="$1" dest_dir="$2"
   local platform manifest url sha tmp tarball
@@ -128,6 +129,43 @@ co_fetch_co_binary() {
   mkdir -p "$dest_dir"
   # --no-same-owner: extract as the invoking user, never honor archived uid/gid.
   tar --no-same-owner -xzf "$tarball" -C "$dest_dir"
-  [ -f "$dest_dir/co" ] || co_fail "archive did not contain a 'co' binary"
-  chmod +x "$dest_dir/co"
+  # Dual-name releases ship `origin` (primary) + `co` (hard link). Older
+  # releases only have `co`. Ensure both names exist so mise shims work for
+  # either command after the rename.
+  if [ -f "$dest_dir/origin" ] && [ ! -f "$dest_dir/co" ]; then
+    ln "$dest_dir/origin" "$dest_dir/co" || cp -f "$dest_dir/origin" "$dest_dir/co"
+  elif [ -f "$dest_dir/co" ] && [ ! -f "$dest_dir/origin" ]; then
+    ln "$dest_dir/co" "$dest_dir/origin" || cp -f "$dest_dir/co" "$dest_dir/origin"
+  fi
+  [ -f "$dest_dir/origin" ] || [ -f "$dest_dir/co" ] ||
+    co_fail "archive contained neither 'origin' nor 'co'"
+  [ -f "$dest_dir/origin" ] && [ -f "$dest_dir/co" ] ||
+    co_fail "failed to materialize both origin and co names"
+  chmod +x "$dest_dir/origin" "$dest_dir/co"
+}
+
+# Copy (or hard-link when possible) both CLI names into an install bin dir.
+# Prefer hard link so we don't double the ~60–100MB binary on disk.
+co_install_binaries() {
+  local src_dir="$1" bin_dir="$2"
+  mkdir -p "$bin_dir"
+  # install(1) always copies; use ln first when src and dest are same FS.
+  if [ -f "$src_dir/origin" ]; then
+    rm -f "$bin_dir/origin" "$bin_dir/co"
+    if ln "$src_dir/origin" "$bin_dir/origin" 2>/dev/null; then
+      ln "$bin_dir/origin" "$bin_dir/co" || cp -f "$bin_dir/origin" "$bin_dir/co"
+    else
+      install -m 0755 "$src_dir/origin" "$bin_dir/origin"
+      ln "$bin_dir/origin" "$bin_dir/co" 2>/dev/null || cp -f "$bin_dir/origin" "$bin_dir/co"
+    fi
+  else
+    rm -f "$bin_dir/origin" "$bin_dir/co"
+    if ln "$src_dir/co" "$bin_dir/co" 2>/dev/null; then
+      ln "$bin_dir/co" "$bin_dir/origin" || cp -f "$bin_dir/co" "$bin_dir/origin"
+    else
+      install -m 0755 "$src_dir/co" "$bin_dir/co"
+      ln "$bin_dir/co" "$bin_dir/origin" 2>/dev/null || cp -f "$bin_dir/co" "$bin_dir/origin"
+    fi
+  fi
+  chmod +x "$bin_dir/origin" "$bin_dir/co"
 }
