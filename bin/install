@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
-# asdf hook: install the `co` binary into $ASDF_INSTALL_PATH/bin/co.
+# asdf hook: install `origin` + `co` into $ASDF_INSTALL_PATH/bin/.
 #
-# mise puts $ASDF_INSTALL_PATH/bin on PATH, so a `co` binary there is all that's
-# needed. Prefer the artifact bin/download already fetched + verified; fall back
-# to fetching directly so a bare `bin/install` (asdf allows install to do
+# mise puts $ASDF_INSTALL_PATH/bin on PATH and shims every binary there.
+# After the Origin CLI rename, CDN tarballs ship `origin` (primary) with `co`
+# as a hard link; older releases only have `co`. We always install both names.
+#
+# Prefer the artifact bin/download already fetched + verified; fall back to
+# fetching directly so a bare `bin/install` (asdf allows install to do
 # everything) still works.
 set -euo pipefail
 
@@ -21,12 +24,13 @@ source "${PLUGIN_DIR}/lib/utils.bash"
 bin_dir="$ASDF_INSTALL_PATH/bin"
 mkdir -p "$bin_dir"
 
-if [ -n "${ASDF_DOWNLOAD_PATH:-}" ] && [ -f "${ASDF_DOWNLOAD_PATH}/co" ]; then
-  install -m 0755 "${ASDF_DOWNLOAD_PATH}/co" "$bin_dir/co"
+if [ -n "${ASDF_DOWNLOAD_PATH:-}" ] && { [ -f "${ASDF_DOWNLOAD_PATH}/origin" ] || [ -f "${ASDF_DOWNLOAD_PATH}/co" ]; }; then
+  co_install_binaries "$ASDF_DOWNLOAD_PATH" "$bin_dir"
 else
   co_fetch_co_binary "$ASDF_INSTALL_VERSION" "$bin_dir"
 fi
 
 # Smoke test: a binary that can't run is a failed install, not a success.
+"$bin_dir/origin" --version >/dev/null 2>&1 || co_fail "installed origin failed to run ($bin_dir/origin --version)"
 "$bin_dir/co" --version >/dev/null 2>&1 || co_fail "installed co failed to run ($bin_dir/co --version)"
-echo "Installed co $ASDF_INSTALL_VERSION to $bin_dir/co" >&2
+echo "Installed origin (and co) $ASDF_INSTALL_VERSION to $bin_dir/" >&2

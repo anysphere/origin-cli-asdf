@@ -16,6 +16,14 @@ distribution channel the repo-local `install.sh` uses.
 Platforms: `darwin-arm64`, `darwin-x64`, `linux-arm64`, `linux-x64` (glibc). No
 Windows (asdf plugins are bash; matches `co`'s own platform matrix).
 
+
+## Binary names
+
+Installs both `origin` (current command) and `co` (legacy alias) onto PATH.
+Dual-name CDN releases keep them hard-linked; older `co`-only releases get an
+`origin` hard link created at install time. The mise/asdf **tool** slug remains
+`co` (`mise use co@…`).
+
 ## Usage (mise)
 
 Declaratively, in a `mise.toml`:
