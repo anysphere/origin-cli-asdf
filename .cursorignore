@@ -1,0 +1,8 @@
+/external/
+!/external/
+!/external/**
+external/**/.git/
+external/**/target/
+external/**/node_modules/
+external/**/dist/
+external/**/build/

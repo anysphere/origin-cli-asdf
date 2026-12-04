@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$repo_root"
+
+python3 - <<'PY'
+from pathlib import Path
+source = Path("scripts/sync_external_repos.py").read_text()
+compile(source, "scripts/sync_external_repos.py", "exec")
+PY
+python3 scripts/check_external_repos.py
+if command -v shellcheck >/dev/null 2>&1; then
+  shellcheck -x bin/* lib/*.bash
+fi
+if command -v shfmt >/dev/null 2>&1; then
+  test -z "$(shfmt -i 2 -d bin/* lib/*.bash)"
+fi
+echo "verify: PASS"

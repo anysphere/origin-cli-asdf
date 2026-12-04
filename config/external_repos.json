@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "repositories": [
+    {
+      "name": "community-plugins",
+      "URL": "https://github.com/cursor/community-plugins.git",
+      "pin_sha": "b21fd5a3d45d01a8c883b7def652829be01e5578",
+      "mode": "read-only"
+    },
+    {
+      "name": "cookbook",
+      "URL": "https://github.com/cursor/cookbook.git",
+      "pin_sha": "6733ef81a7dc3cb2a6c1f524ff586ebecc703204",
+      "mode": "read-only"
+    },
+    {
+      "name": "cursor",
+      "URL": "https://github.com/cursor/cursor.git",
+      "pin_sha": "654b1b4775ca67aef473bd31a14c8c04a1abde2d",
+      "mode": "read-only"
+    },
+    {
+      "name": "mcp-servers",
+      "URL": "https://github.com/cursor/mcp-servers.git",
+      "pin_sha": "53ed9866e38eae2b06145801a7457b4aeed00ffe",
+      "mode": "read-only"
+    },
+    {
+      "name": "origin-cli-asdf",
+      "URL": "https://github.com/anysphere/origin-cli-asdf.git",
+      "pin_sha": "a0fcc90ba6ce2543389117f07db2b414fcd53e78",
+      "mode": "read-only"
+    },
+    {
+      "name": "plugins",
+      "URL": "https://github.com/cursor/plugins.git",
+      "pin_sha": "7a583913eb1b8d1a0ee76753d1a2cf072e7b54f9",
+      "mode": "read-only"
+    },
+    {
+      "name": "sdk-bridge",
+      "URL": "https://github.com/cursor/sdk-bridge.git",
+      "pin_sha": "6c9101088c18fab95c73d2dd68ca11d6fbf7d483",
+      "mode": "read-only"
+    }
+  ]
+}
