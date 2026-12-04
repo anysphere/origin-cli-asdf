@@ -57,7 +57,7 @@ def load_repositories() -> list[dict[str, str]]:
         if not url.startswith("https://") or not SHA_RE.fullmatch(pin) or mode != "read-only":
             raise ExternalRepoError(f"invalid manifest entry for {name}")
         seen.add(name)
-        valid.append({"name": name, "URL": url, "pin_sha": pin, "mode": mode})
+        valid.append({"name": name, "url": url, "pin_sha": pin, "mode": mode})
     return valid
 
 
@@ -69,9 +69,9 @@ def ensure_cache(entry: dict[str, str]) -> Path:
     path = cache_path(entry["name"])
     CACHE_ROOT.mkdir(parents=True, exist_ok=True)
     if not path.exists():
-        git("clone", "--bare", "--filter=blob:none", "--no-tags", entry["URL"], str(path))
+        git("clone", "--bare", "--filter=blob:none", "--no-tags", entry["url"], str(path))
     remote = git("config", "--get", "remote.origin.url", cwd=path)
-    if remote != entry["URL"]:
+    if remote != entry["url"]:
         raise ExternalRepoError(f"cache URL drift for {entry['name']}: {remote}")
     git("fetch", "--no-tags", "origin", entry["pin_sha"], cwd=path)
     try:
@@ -116,9 +116,17 @@ def sync_entry(entry: dict[str, str]) -> None:
     destination = ROOT / "external" / entry["name"]
     head = worktree_head(destination)
     if head == entry["pin_sha"]:
+        remote = git("remote", "get-url", "origin", cwd=destination, check=False)
+        if remote not in {entry["url"], str(cache)}:
+            raise ExternalRepoError(f"destination origin drift for {entry['name']}")
+        if git("status", "--porcelain", cwd=destination):
+            raise ExternalRepoError(f"refusing to use dirty external worktree: {destination}")
         make_read_only(destination)
         return
     if destination.exists():
+        remote = git("remote", "get-url", "origin", cwd=destination, check=False)
+        if remote not in {entry["url"], str(cache)}:
+            raise ExternalRepoError(f"destination origin drift for {entry['name']}")
         status = git("status", "--porcelain", cwd=destination)
         if status:
             raise ExternalRepoError(f"refusing to replace dirty external worktree: {destination}")
@@ -135,7 +143,7 @@ def check_entry(entry: dict[str, str]) -> None:
         ensure_cache(entry)
     else:
         local = Path.home() / "clones" / entry["name"]
-        if local.exists() and git("remote", "get-url", "origin", cwd=local, check=False) == entry["URL"]:
+        if local.exists() and git("remote", "get-url", "origin", cwd=local, check=False) == entry["url"]:
             resolved = git("rev-parse", f"{entry['pin_sha']}^{{commit}}", cwd=local, check=False)
             if resolved != entry["pin_sha"]:
                 raise ExternalRepoError(f"pin missing from local source for {entry['name']}: {entry['pin_sha']}")
@@ -143,9 +151,16 @@ def check_entry(entry: dict[str, str]) -> None:
             ensure_cache(entry)
     destination = ROOT / "external" / entry["name"]
     head = worktree_head(destination)
-    if head is not None and head != entry["pin_sha"]:
+    if head is None:
+        raise ExternalRepoError(f"missing mounted external repository: {entry['name']}")
+    if head != entry["pin_sha"]:
         raise ExternalRepoError(f"mounted pin drift for {entry['name']}: {head}")
-    if head is not None and any((Path(current) / name).stat().st_mode & stat.S_IWUSR for current, _, files in os.walk(destination) for name in files):
+    remote = git("remote", "get-url", "origin", cwd=destination, check=False)
+    if remote not in {entry["url"], str(cache)}:
+        raise ExternalRepoError(f"mounted origin drift for {entry['name']}")
+    if git("status", "--porcelain", cwd=destination):
+        raise ExternalRepoError(f"mounted external repository is dirty: {destination}")
+    if any((Path(current) / name).stat().st_mode & stat.S_IWUSR for current, _, files in os.walk(destination) for name in files):
         raise ExternalRepoError(f"mounted external repository is writable: {destination}")
 
 

@@ -9,6 +9,7 @@ from pathlib import Path
 source = Path("scripts/sync_external_repos.py").read_text()
 compile(source, "scripts/sync_external_repos.py", "exec")
 PY
+python3 scripts/sync_external_repos.py
 python3 scripts/check_external_repos.py
 if command -v shellcheck >/dev/null 2>&1; then
   shellcheck -x bin/* lib/*.bash
