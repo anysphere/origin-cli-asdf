@@ -38,18 +38,18 @@ def load_repositories() -> list[dict[str, str]]:
         data: Any = json.loads(MANIFEST.read_text())
     except (OSError, json.JSONDecodeError) as exc:
         raise ExternalRepoError(f"cannot read {MANIFEST}: {exc}") from exc
-    repositories = data.get("repositories") if isinstance(data, dict) else None
-    if not isinstance(repositories, list) or not repositories:
-        raise ExternalRepoError("manifest repositories must be a non-empty list")
+    repositories = data.get("repos") if isinstance(data, dict) else None
+    if not isinstance(repositories, list):
+        raise ExternalRepoError("manifest repos must be a list")
     seen: set[str] = set()
     valid: list[dict[str, str]] = []
     for entry in repositories:
         if not isinstance(entry, dict):
             raise ExternalRepoError("manifest entries must be objects")
-        required = {"name", "URL", "pin_sha", "mode"}
+        required = {"name", "url", "pin_sha", "mode"}
         if set(entry) != required:
             raise ExternalRepoError(f"manifest entry keys must be exactly {sorted(required)}")
-        name, url, pin, mode = (entry[key] for key in ("name", "URL", "pin_sha", "mode"))
+        name, url, pin, mode = (entry[key] for key in ("name", "url", "pin_sha", "mode"))
         if not all(isinstance(value, str) for value in (name, url, pin, mode)):
             raise ExternalRepoError("manifest entry values must be strings")
         if not NAME_RE.fullmatch(name) or name in seen:
