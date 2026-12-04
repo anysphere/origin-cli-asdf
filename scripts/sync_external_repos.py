@@ -92,6 +92,14 @@ def worktree_head(path: Path) -> str | None:
         raise ExternalRepoError(f"external path is not a git worktree: {path}") from exc
 
 
+def has_content_changes(path: Path) -> bool:
+    status = git("status", "--porcelain", "--untracked-files=all", cwd=path, check=False)
+    if any(line.startswith("??") for line in status.splitlines()):
+        return True
+    diff = git("diff", "--numstat", cwd=path, check=False)
+    return any(line and line.split()[:2] != ["0", "0"] for line in diff.splitlines())
+
+
 def make_read_only(path: Path) -> None:
     for current, dirs, files in os.walk(path):
         os.chmod(current, stat.S_IRUSR | stat.S_IXUSR | stat.S_IRGRP | stat.S_IXGRP | stat.S_IROTH | stat.S_IXOTH)
@@ -119,7 +127,7 @@ def sync_entry(entry: dict[str, str]) -> None:
         remote = git("remote", "get-url", "origin", cwd=destination, check=False)
         if remote not in {entry["url"], str(cache)}:
             raise ExternalRepoError(f"destination origin drift for {entry['name']}")
-        if git("status", "--porcelain", cwd=destination):
+        if has_content_changes(destination):
             raise ExternalRepoError(f"refusing to use dirty external worktree: {destination}")
         make_read_only(destination)
         return
@@ -127,8 +135,7 @@ def sync_entry(entry: dict[str, str]) -> None:
         remote = git("remote", "get-url", "origin", cwd=destination, check=False)
         if remote not in {entry["url"], str(cache)}:
             raise ExternalRepoError(f"destination origin drift for {entry['name']}")
-        status = git("status", "--porcelain", cwd=destination)
-        if status:
+        if has_content_changes(destination):
             raise ExternalRepoError(f"refusing to replace dirty external worktree: {destination}")
         make_writable(destination)
         git("worktree", "remove", "--force", str(destination), cwd=cache)
@@ -158,7 +165,7 @@ def check_entry(entry: dict[str, str]) -> None:
     remote = git("remote", "get-url", "origin", cwd=destination, check=False)
     if remote not in {entry["url"], str(cache)}:
         raise ExternalRepoError(f"mounted origin drift for {entry['name']}")
-    if git("status", "--porcelain", cwd=destination):
+    if has_content_changes(destination):
         raise ExternalRepoError(f"mounted external repository is dirty: {destination}")
     if any((Path(current) / name).stat().st_mode & stat.S_IWUSR for current, _, files in os.walk(destination) for name in files):
         raise ExternalRepoError(f"mounted external repository is writable: {destination}")
