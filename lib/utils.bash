@@ -126,22 +126,13 @@ co_fetch_co_binary() {
   co_curl "$url" -o "$tarball" || co_fail "download failed: $url"
   co_verify_sha "$sha" "$tarball"
 
-  mkdir -p "$dest_dir"
-  # --no-same-owner: extract as the invoking user, never honor archived uid/gid.
-  tar --no-same-owner -xzf "$tarball" -C "$dest_dir"
-  # Dual-name releases ship `origin` (primary) + `co` (hard link). Older
-  # releases only have `co`. Ensure both names exist so mise shims work for
-  # either command after the rename.
-  if [ -f "$dest_dir/origin" ] && [ ! -f "$dest_dir/co" ]; then
-    ln "$dest_dir/origin" "$dest_dir/co" || cp -f "$dest_dir/origin" "$dest_dir/co"
-  elif [ -f "$dest_dir/co" ] && [ ! -f "$dest_dir/origin" ]; then
-    ln "$dest_dir/co" "$dest_dir/origin" || cp -f "$dest_dir/co" "$dest_dir/origin"
-  fi
-  [ -f "$dest_dir/origin" ] || [ -f "$dest_dir/co" ] ||
+  # A reused download directory may still contain the other name from a
+  # different release. Select the source only from the current archive.
+  mkdir "$tmp/release"
+  tar --no-same-owner -xzf "$tarball" -C "$tmp/release"
+  [ -f "$tmp/release/origin" ] || [ -f "$tmp/release/co" ] ||
     co_fail "archive contained neither 'origin' nor 'co'"
-  [ -f "$dest_dir/origin" ] && [ -f "$dest_dir/co" ] ||
-    co_fail "failed to materialize both origin and co names"
-  chmod +x "$dest_dir/origin" "$dest_dir/co"
+  co_install_binaries "$tmp/release" "$dest_dir"
 }
 
 # Copy (or hard-link when possible) both CLI names into an install bin dir.
