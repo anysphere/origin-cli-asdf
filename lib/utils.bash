@@ -93,7 +93,7 @@ co_verify_sha() {
 co_channel_version() {
   local manifest
   manifest="$(co_curl "$(co_manifest_url "$1")" 2>/dev/null)" || return 1
-  printf '%s' "$manifest" | co_json_field "d['version']" 2>/dev/null
+  printf '%s' "$manifest" | co_json_field "d['version'].strip() if isinstance(d['version'], str) else ''" 2>/dev/null
 }
 
 # Core install step shared by bin/download and bin/install: fetch the manifest
